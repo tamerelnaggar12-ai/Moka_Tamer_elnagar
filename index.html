@@ -1,0 +1,432 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حسابات مصنع النجار للألبان</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f7;font-family:Tahoma,Arial;color:#173047}
+header{background:#123b56;color:white;text-align:center;padding:22px}
+header h1{margin:0 0 10px}
+nav{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;background:white;padding:15px}
+button{cursor:pointer;border:0;border-radius:7px;padding:10px 15px;font-weight:bold;font-family:Tahoma}
+nav button{background:#dce8ef;color:#123b56;font-size:16px}
+nav button.active{background:#087b9e;color:white}
+main{padding:15px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar .space{flex:1}
+.blue{background:#123b56;color:white}
+.green{background:#17834e;color:white}
+.red{background:#bd3030;color:white}
+.arrows button{background:#d7e6ed;color:#123b56;font-size:18px}
+.tablebox{overflow:auto;max-height:75vh;background:white;border:1px solid #bdcbd5}
+table{border-collapse:collapse;width:max-content;min-width:100%}
+th,td{border:1px solid #bdcbd5;text-align:center;padding:5px;min-width:75px}
+thead th{background:#d4e8f0;position:sticky;top:0;z-index:3}
+th:first-child,td:first-child{position:sticky;right:0;background:#e9eff4;z-index:2;min-width:110px}
+thead th:first-child{z-index:4}
+input{width:100%;min-width:65px;padding:8px 3px;text-align:center;border:1px solid #c4d0d8;border-radius:5px;font:bold 15px Tahoma}
+input:focus{outline:2px solid #0785aa;background:#fffde5}
+.qty{width:72px}
+.customer{background:#fff0c9!important}
+.customer input{background:#fff4d7;color:#123b56;font-weight:bold}
+.sub{background:#eaf2f6}
+.total td{background:#e5f2e9;font-weight:bold}
+.grand td{background:#d0ead9;font-weight:bold}
+.amount td{background:#fff0d1;font-weight:bold}
+.printone{background:#17834e;color:white;padding:5px;font-size:11px;margin-top:4px}
+.status{color:#17834e;font-size:13px;font-weight:bold}
+@media print{
+ @page{size:landscape;margin:7mm}
+ body{background:white}
+ header,nav,.toolbar,.hint,footer{display:none!important}
+ main{padding:0}
+ .tablebox{overflow:visible;max-height:none;border:0}
+ table{width:100%;min-width:0;font-size:8px}
+ th,td{padding:3px;min-width:0}
+ th:first-child,td:first-child{position:static}
+ input{border:0;font-size:8px;padding:2px;min-width:0}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>مصنع النجار للألبان وشركاه</h1>
+<p>المنطقة الصناعية بمطوبس - كفر الشيخ</p>
+<p>01006009510 - 01091917072</p>
+</header>
+
+<nav>
+<button class="active" data-page="tuesday">حسابات الثلاثاء</button>
+<button data-page="thursday">حسابات الخميس</button>
+<button data-page="factory">حسابات المصنع</button>
+</nav>
+
+<main>
+<div class="toolbar">
+<strong id="title">حسابات الثلاثاء</strong>
+<span class="status" id="status">الحفظ التلقائي يعمل</span>
+<span class="space"></span>
+<div class="arrows">
+<button data-move="up">↑</button>
+<button data-move="right">→</button>
+<button data-move="down">↓</button>
+<button data-move="left">←</button>
+</div>
+<button class="green" id="printAll">طباعة الجدول</button>
+<button class="red" id="clear">مسح الأرقام فقط</button>
+</div>
+
+<p class="hint">استخدم أسهم لوحة المفاتيح للتحرك بين الخانات. يتم الحفظ تلقائياً على الجهاز.</p>
+
+<div class="tablebox">
+<table id="table"></table>
+</div>
+</main>
+
+<script>
+const settings={
+ tuesday:{
+  title:"حسابات الثلاثاء",
+  count:25,
+  days:["الثلاثاء","الأربعاء","الخميس","الجمعة","السبت","الأحد","الاثنين","الثلاثاء"]
+ },
+ thursday:{
+  title:"حسابات الخميس",
+  count:20,
+  days:["الجمعة","السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس"]
+ },
+ factory:{
+  title:"حسابات المصنع",
+  count:25,
+  days:["الجمعة","السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس"]
+ }
+};
+
+let page="tuesday";
+let data;
+const table=document.getElementById("table");
+
+function fresh(p){
+ let c=settings[p];
+ return {
+  names:Array.from({length:c.count},(_,i)=>"عميل "+(i+1)),
+  qty:Array.from({length:c.count},()=>c.days.map(()=>["",""])),
+  prices:Array(c.count).fill("")
+ };
+}
+
+function load(p){
+ try{
+  let x=JSON.parse(localStorage.getItem("naggar_"+p));
+  if(x && x.names && x.qty && x.prices)return x;
+ }catch(e){}
+ return fresh(p);
+}
+
+function save(){
+ try{
+  localStorage.setItem("naggar_"+page,JSON.stringify(data));
+  document.getElementById("status").textContent="تم الحفظ تلقائياً ✓";
+ }catch(e){
+  document.getElementById("status").textContent="تعذر الحفظ";
+ }
+}
+
+function num(x){
+ return Number(x)||0;
+}
+
+function fmt(x){
+ return Number(x||0).toLocaleString("en-US",{maximumFractionDigits:2});
+}
+
+function safe(x){
+ return String(x??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function calculate(c){
+ let morning=0,evening=0;
+ data.qty[c].forEach(day=>{
+  morning+=num(day[0]);
+  evening+=num(day[1]);
+ });
+ let total=morning+evening;
+ return {
+  morning,
+  evening,
+  total,
+  amount:total*num(data.prices[c])
+ };
+}
+
+function render(){
+ let cfg=settings[page];
+ document.getElementById("title").textContent=cfg.title;
+
+ let html="<thead><tr><th rowspan='2'>اليوم / البيان</th>";
+
+ for(let c=0;c<cfg.count;c++){
+  html+=`<th colspan="2" class="customer">${safe(data.names[c])}</th>`;
+ }
+
+ html+="</tr><tr>";
+
+ for(let c=0;c<cfg.count;c++){
+  html+="<th class='sub'>صباحاً</th><th class='sub'>مساءً</th>";
+ }
+
+ html+="</tr></thead><tbody>";
+
+ cfg.days.forEach((day,d)=>{
+  html+=`<tr><td><b>${day}</b></td>`;
+
+  for(let c=0;c<cfg.count;c++){
+   for(let s=0;s<2;s++){
+    html+=`
+    <td>
+    <input class="qty" maxlength="5" inputmode="numeric"
+    data-kind="qty" data-c="${c}" data-d="${d}" data-s="${s}"
+    value="${safe(data.qty[c][d][s])}">
+    </td>`;
+   }
+  }
+
+  html+="</tr>";
+ });
+
+ const labels=[
+  "إجمالي الصباح",
+  "إجمالي المساء",
+  "الإجمالي الكلي صباحاً ومساءً",
+  "السعر",
+  "المبلغ"
+ ];
+
+ labels.forEach((label,r)=>{
+  let cls=r===2?"grand":r===4?"amount":"total";
+  html+=`<tr class="${cls}"><td>${label}</td>`;
+
+  for(let c=0;c<cfg.count;c++){
+   let sum=calculate(c);
+   let value=[
+    sum.morning,
+    sum.evening,
+    sum.total,
+    data.prices[c],
+    sum.amount
+   ][r];
+
+   html+=`<td colspan="2">`;
+
+   if(r===3){
+    html+=`<input maxlength="5" inputmode="decimal"
+    data-kind="price" data-c="${c}"
+    value="${safe(value)}">`;
+   }else{
+    html+=fmt(value);
+   }
+
+   html+="</td>";
+  }
+
+  html+="</tr>";
+ });
+
+ html+="<tr><td>اسم العميل</td>";
+
+ for(let c=0;c<cfg.count;c++){
+  html+=`
+  <td colspan="2" class="customer">
+   <input data-kind="name" data-c="${c}"
+   maxlength="30" value="${safe(data.names[c])}">
+   <button class="printone" data-print="${c}">طباعة العميل</button>
+  </td>`;
+ }
+
+ html+="</tr></tbody>";
+ table.innerHTML=html;
+}
+
+table.addEventListener("input",e=>{
+ let el=e.target;
+ if(!el.matches("input"))return;
+
+ let c=Number(el.dataset.c);
+ let kind=el.dataset.kind;
+
+ if(kind==="qty"){
+  let d=Number(el.dataset.d);
+  let s=Number(el.dataset.s);
+  data.qty[c][d][s]=el.value.replace(/\D/g,"").slice(0,5);
+  el.value=data.qty[c][d][s];
+ }
+
+ if(kind==="price"){
+  data.prices[c]=el.value.replace(/[^\d.]/g,"").slice(0,5);
+  el.value=data.prices[c];
+ }
+
+ if(kind==="name"){
+  data.names[c]=el.value;
+  let head=table.querySelectorAll("thead .customer")[c];
+  if(head)head.textContent=el.value;
+ }
+
+ save();
+
+ if(kind==="qty"||kind==="price"){
+  render();
+  let selector=`[data-kind="${kind}"][data-c="${c}"]`;
+  if(kind==="qty"){
+   selector+=`[data-d="${el.dataset.d}"][data-s="${el.dataset.s}"]`;
+  }
+  let next=table.querySelector(selector);
+  if(next)next.focus();
+ }
+});
+
+function move(direction){
+ let active=document.activeElement;
+ if(!active.matches("#table input"))return;
+
+ let all=[...table.querySelectorAll("input")];
+ let index=all.indexOf(active);
+
+ if(direction==="left" && all[index-1])all[index-1].focus();
+ if(direction==="right" && all[index+1])all[index+1].focus();
+
+ if(direction==="up"||direction==="down"){
+  let rows=[...table.querySelectorAll("tbody tr")];
+  let row=active.closest("tr");
+  let ri=rows.indexOf(row);
+  let col=[...row.querySelectorAll("input")].indexOf(active);
+  let step=direction==="up"?-1:1;
+
+  for(let r=ri+step;r>=0&&r<rows.length;r+=step){
+   let inputs=rows[r].querySelectorAll("input");
+   if(inputs[col]){
+    inputs[col].focus();
+    break;
+   }
+  }
+ }
+}
+
+document.addEventListener("keydown",e=>{
+ if(!e.target.matches("#table input"))return;
+
+ const keys={
+  ArrowUp:"up",
+  ArrowDown:"down",
+  ArrowLeft:"left",
+  ArrowRight:"right"
+ };
+
+ if(keys[e.key]){
+  e.preventDefault();
+  move(keys[e.key]);
+ }
+});
+
+document.querySelectorAll("[data-move]").forEach(b=>{
+ b.onclick=()=>move(b.dataset.move);
+});
+
+document.getElementById("clear").onclick=()=>{
+ if(!confirm("مسح كل الأرقام والأسعار في اللوحة الحالية مع الاحتفاظ بالأسماء؟"))return;
+
+ data.qty=data.qty.map(row=>row.map(()=>["",""]));
+ data.prices=data.prices.map(()=>"");
+ save();
+ render();
+};
+
+document.getElementById("printAll").onclick=()=>{
+ window.print();
+};
+
+function printCustomer(c){
+ let cfg=settings[page];
+ let sum=calculate(c);
+ let rows=cfg.days.map((day,d)=>`
+ <tr>
+ <td>${day}</td>
+ <td>${safe(data.qty[c][d][0])}</td>
+ <td>${safe(data.qty[c][d][1])}</td>
+ </tr>`).join("");
+
+ let w=window.open("","_blank","width=850,height=700");
+ if(!w){
+  alert("اسمح بفتح النوافذ المنبثقة للطباعة");
+  return;
+ }
+
+ w.document.write(`
+ <!DOCTYPE html>
+ <html lang="ar" dir="rtl">
+ <head>
+ <meta charset="UTF-8">
+ <title>كشف حساب العميل</title>
+ <style>
+ body{font-family:Tahoma;padding:25px}
+ h2,h3{text-align:center}
+ table{width:100%;border-collapse:collapse;margin-top:20px}
+ td,th{border:1px solid #555;padding:10px;text-align:center}
+ th{background:#dceaf1}
+ </style>
+ </head>
+ <body>
+ <h2>مصنع النجار للألبان وشركاه</h2>
+ <p style="text-align:center">المنطقة الصناعية بمطوبس - كفر الشيخ</p>
+ <h3>كشف حساب: ${safe(data.names[c])}</h3>
+ <h3>${cfg.title}</h3>
+ <table>
+ <tr><th>اليوم</th><th>صباحاً</th><th>مساءً</th></tr>
+ ${rows}
+ <tr><th>إجمالي الصباح</th><td colspan="2">${fmt(sum.morning)}</td></tr>
+ <tr><th>إجمالي المساء</th><td colspan="2">${fmt(sum.evening)}</td></tr>
+ <tr><th>الإجمالي الكلي</th><td colspan="2">${fmt(sum.total)}</td></tr>
+ <tr><th>السعر</th><td colspan="2">${safe(data.prices[c])}</td></tr>
+ <tr><th>المبلغ</th><td colspan="2">${fmt(sum.amount)}</td></tr>
+ </table>
+ <script>
+ window.onload=()=>window.print();
+ <\/script>
+ </body>
+ </html>
+ `);
+
+ w.document.close();
+}
+
+table.addEventListener("click",e=>{
+ let b=e.target.closest("[data-print]");
+ if(b)printCustomer(Number(b.dataset.print));
+});
+
+document.querySelector("nav").addEventListener("click",e=>{
+ let b=e.target.closest("[data-page]");
+ if(!b)return;
+
+ save();
+ page=b.dataset.page;
+ data=load(page);
+
+ document.querySelectorAll("nav button").forEach(x=>{
+  x.classList.toggle("active",x===b);
+ });
+
+ render();
+});
+
+data=load(page);
+render();
+</script>
+</body>
+</html>
